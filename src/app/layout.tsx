@@ -29,6 +29,9 @@ export const metadata: Metadata = {
   title: 'Arkavia Digital Solution | Website & Social Media untuk Bisnis',
   description:
     'Bangun kehadiran digital bisnis bersama Arkavia melalui layanan website development dan social media management. Konsultasikan kebutuhan bisnis Anda.',
+  icons: {
+    icon: '/icon.svg',
+  },
   openGraph: {
     title: 'Arkavia Digital Solution | Website & Social Media untuk Bisnis',
     description:

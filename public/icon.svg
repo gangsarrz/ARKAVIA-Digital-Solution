@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="128" fill="#070707"/>
+  <!-- Bold Letter A -->
+  <path d="M256 90L100 422H178L256 230L334 422H412L256 90Z" fill="#FFFFFF"/>
+  <!-- Wave cutout / overlay matching Arkavia logo style -->
+  <path d="M150 320C200 290 312 290 362 320C312 340 200 340 150 320Z" fill="#070707"/>
+  <path d="M156 316C204 288 308 288 356 316" stroke="#F24810" stroke-width="14" stroke-linecap="round" fill="none"/>
+</svg>
