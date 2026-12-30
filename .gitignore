@@ -9,3 +9,5 @@ coverage/
 .aistudio/
 .playwright-cli/
 *.tsbuildinfo
+
+.vercel
