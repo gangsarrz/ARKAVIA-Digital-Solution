@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
    ARKAVIA DIGITAL SOLUTION — DESIGN SYSTEM TOKENS (Single Source of Truth)
@@ -55,54 +54,6 @@
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.dark {
-  /* Base Neutrals — Dark Mode */
-  --background: #070709;
-  --surface-band: #0F0F13;
-  --surface-band-elevated: #18181E;
-  --surface-band-fg: #F4F4F6;
-  --surface-band-muted: #A1A1AA;
-  --surface-band-border: #27272D;
-  --card: #141418;
-  --foreground: #F4F4F6;
-  --muted: #1E1E24;
-  --muted-foreground: #A1A1AA;
-  --border: #27272D;
-
-  /* Brand Colors — Dark Mode */
-  --primary: #FF5A24;
-  --primary-hover: #E64812;
-  --primary-foreground: #0B0B0C;
-  --secondary: #1C1C21;
-  --secondary-foreground: #F4F4F6;
-
-  /* Semantic Status — Dark Mode */
-  --status-success: #4ADE80;
-  --status-success-bg: #052E16;
-  --status-warning: #FBBF24;
-  --status-warning-bg: #451A03;
-  --status-danger: #F87171;
-  --status-danger-bg: #450A0A;
-
-  /* Chart Tokens — Dark Mode (series 2 flips to off-white so it pops on dark!) */
-  --chart-1: #FF5A24;
-  --chart-2: #F4F4F6;
-  --chart-3: #3F3F46;
-  --chart-4: #FDBA74;
-  --chart-5: #A1A1AA;
-  --chart-grid: #27272D;
-  --chart-axis: #A1A1AA;
-  --chart-tooltip-bg: #F4F4F6;
-  --chart-tooltip-fg: #0B0B0C;
-  --chart-tooltip-border: #E4E4E7;
-
-  /* Optical Typography Compensation */
-  --weight-display-hero: 700;
-  --weight-quote: 500;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 @theme inline {

@@ -46,19 +46,6 @@ export const metadata: Metadata = {
   },
 };
 
-const antiFoucScript = `
-(function() {
-  try {
-    var stored = localStorage.getItem('arkavia-theme');
-    if (stored === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  } catch (e) {}
-})();
-`;
-
 export default function RootLayout({
   children,
 }: {
@@ -77,9 +64,6 @@ export default function RootLayout({
       className={`${unbounded.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <body suppressHydrationWarning className="font-sans antialiased">
-        <Script id="arkavia-theme-init" strategy="beforeInteractive">
-          {antiFoucScript}
-        </Script>
         {midtransClientKey && (
           <Script
             id="midtrans-snap"

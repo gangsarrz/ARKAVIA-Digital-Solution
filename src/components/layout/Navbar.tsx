@@ -4,21 +4,16 @@ import React, { useState } from 'react';
 import {
   ArrowUpRight,
   Menu,
-  Moon,
   ShoppingBag,
-  Sun,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { ArkaviaLogo } from '../ui/ArkaviaLogo';
-import { useTheme } from './ThemeProvider';
 import { useLocale } from './LocaleProvider';
 import { useApp } from './AppContext';
 import { useSmoothScroll } from './SmoothScrollProvider';
-import type { Theme } from '../../types';
 
 export function Navbar() {
-  const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useLocale();
   const { route, navigate, cartCount, setCartOpen, openConsultation } = useApp();
   const { scrollToElement, scrollToTopImmediate } = useSmoothScroll();
@@ -45,11 +40,6 @@ export function Navbar() {
       scrollToTopImmediate();
     }
   };
-
-  const nextThemeCycle = (): Theme => (theme === 'light' ? 'dark' : 'light');
-
-  const ThemeIcon = theme === 'light' ? Sun : Moon;
-  const themeLabel = theme === 'light' ? t.nav.themeLight : t.nav.themeDark;
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[#070709]/88 backdrop-blur-md border-b border-white/10 text-[#F4F4F6]">
@@ -148,28 +138,6 @@ export function Navbar() {
               </button>
             ))}
           </div>
-
-          {/* Theme Switcher (Light / Dark only — no system option) */}
-          <button
-            type="button"
-            onClick={() => setTheme(nextThemeCycle())}
-            aria-label={`Switch theme (current: ${themeLabel})`}
-            title={`Theme: ${themeLabel}`}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 active:scale-90 border border-white/10 text-white transition-all duration-200 cursor-pointer shrink-0 overflow-hidden"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={theme}
-                initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="flex items-center justify-center"
-              >
-                <ThemeIcon className="w-4 h-4" />
-              </motion.span>
-            </AnimatePresence>
-          </button>
 
           {/* Cart Button */}
           <button
@@ -302,21 +270,6 @@ export function Navbar() {
                   >
                     EN
                   </button>
-                </div>
-
-                <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-white/10 text-xs">
-                  {(['light', 'dark'] as Theme[]).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setTheme(mode)}
-                      className={`px-2.5 py-1 rounded-full capitalize cursor-pointer transition-colors ${
-                        theme === mode ? 'bg-white text-[#0B0B0C] font-semibold' : 'text-white/70'
-                      }`}
-                    >
-                      {mode === 'light' ? t.nav.themeLight : t.nav.themeDark}
-                    </button>
-                  ))}
                 </div>
               </div>
 
