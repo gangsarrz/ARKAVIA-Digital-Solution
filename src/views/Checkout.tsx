@@ -70,6 +70,7 @@ export default function CheckoutPage() {
   const [pgTab, setPgTab] = useState<'qris' | 'va' | 'ewallet'>('qris');
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('QRIS');
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
 
   const totals = calculateCartTotals(cart, PRODUCTS, appliedCoupon, paymentScheme);
 
@@ -100,8 +101,6 @@ export default function CheckoutPage() {
       return { ...prev, [field]: next };
     });
   };
-
-  const [uploadingFile, setUploadingFile] = useState(false);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
