@@ -71,7 +71,7 @@ export interface OrderBrief {
   captionTone?: string;
   // Assets
   driveUrl?: string;
-  uploadedFiles?: { name: string; size: number; type: string }[];
+  uploadedFiles?: { name: string; size: number; type: string; storagePath?: string }[];
   notes?: string;
 }
 

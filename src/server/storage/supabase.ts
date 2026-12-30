@@ -42,3 +42,23 @@ export async function uploadFileToStorage(params: {
 
   return data;
 }
+
+export async function createSignedDownloadUrl(
+  path: string,
+  expiresInSeconds = 3600,
+  bucket?: string
+) {
+  const { SUPABASE_STORAGE_BUCKET } = getServerEnv();
+  const targetBucket = bucket ?? SUPABASE_STORAGE_BUCKET;
+  const supabase = getSupabaseAdmin();
+
+  const { data, error } = await supabase.storage
+    .from(targetBucket)
+    .createSignedUrl(path, expiresInSeconds);
+
+  if (error) {
+    throw new Error(`Gagal membuat link unduh: ${error.message}`);
+  }
+
+  return data.signedUrl;
+}

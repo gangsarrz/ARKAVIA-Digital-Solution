@@ -101,7 +101,9 @@ export default function CheckoutPage() {
     });
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [uploadingFile, setUploadingFile] = useState(false);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -112,13 +114,57 @@ export default function CheckoutPage() {
       );
       return;
     }
-    setBrief((prev) => ({
-      ...prev,
-      uploadedFiles: [
-        ...(prev.uploadedFiles || []),
-        { name: file.name, size: file.size, type: file.type },
-      ],
-    }));
+
+    setUploadingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        path?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !json.ok || !json.path) {
+        showToast(
+          json.error ||
+            (locale === 'id' ? 'Gagal mengunggah file.' : 'Failed to upload file.')
+        );
+        return;
+      }
+
+      setBrief((prev) => ({
+        ...prev,
+        uploadedFiles: [
+          ...(prev.uploadedFiles || []),
+          {
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            storagePath: json.path,
+          },
+        ],
+      }));
+      showToast(
+        locale === 'id'
+          ? `${file.name} berhasil diunggah!`
+          : `${file.name} uploaded successfully!`
+      );
+    } catch {
+      showToast(
+        locale === 'id'
+          ? 'Gagal mengunggah file. Periksa koneksi Anda.'
+          : 'Upload failed. Please check your connection.'
+      );
+    } finally {
+      setUploadingFile(false);
+      e.target.value = '';
+    }
   };
 
   const handleApplyCoupon = () => {
@@ -733,12 +779,21 @@ export default function CheckoutPage() {
                   className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--muted)]/50 hover:bg-[var(--muted)] px-4 py-5 text-xs font-semibold text-[var(--muted-foreground)] cursor-pointer transition-colors"
                 >
                   <Upload className="w-4 h-4 text-[var(--primary)]" />
-                  <span>{locale === 'id' ? 'Pilih file logo / foto contoh' : 'Choose logo / sample file'}</span>
+                  <span>
+                    {uploadingFile
+                      ? locale === 'id'
+                        ? 'Mengunggah file...'
+                        : 'Uploading file...'
+                      : locale === 'id'
+                      ? 'Pilih file logo / foto contoh'
+                      : 'Choose logo / sample file'}
+                  </span>
                   <input
                     id="assetUpload"
                     type="file"
-                    accept=".png,.jpg,.jpeg,.svg,.pdf"
+                    accept=".png,.jpg,.jpeg,.webp,.svg,.pdf"
                     onChange={handleFileChange}
+                    disabled={uploadingFile}
                     className="sr-only"
                   />
                 </label>
