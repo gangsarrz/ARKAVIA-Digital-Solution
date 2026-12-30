@@ -68,6 +68,7 @@ export default function CheckoutPage() {
   const [pgOpen, setPgOpen] = useState(false);
   const [pgTab, setPgTab] = useState<'qris' | 'va' | 'ewallet'>('qris');
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('QRIS');
+  const [submitting, setSubmitting] = useState(false);
 
   const totals = calculateCartTotals(cart, PRODUCTS, appliedCoupon, paymentScheme);
 
@@ -178,37 +179,42 @@ export default function CheckoutPage() {
   };
 
   const handleSimulatePayment = async (outcome: 'success' | 'pending' | 'failed') => {
-    const orderItemsPayload = cart
-      .map((item) => {
-        const p = getProductBySku(item.sku);
-        if (!p) return null;
-        const unitPrice = getProductUnitPrice(p, item.smmPeriod);
-        return {
-          sku: p.sku,
-          title: p.name[locale],
-          unitPrice,
-          quantity: item.quantity,
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+    if (submitting) return;
+    setSubmitting(true);
 
-    let orderCode = generateOrderCode();
-    if (outcome !== 'failed') {
-      const dbRes = await createOrder({
-        customerName: brief.fullName.trim(),
-        customerEmail: brief.email.trim(),
-        customerPhone: brief.whatsapp.trim(),
-        companyName: brief.brandName.trim(),
-        items: orderItemsPayload,
-        discountAmount: totals.discountAmount,
-        brief: brief as unknown as Record<string, unknown>,
-      });
-      if (dbRes.ok) {
-        orderCode = dbRes.data.orderCode;
-      } else {
-        showToast(dbRes.error);
+    try {
+      const orderItemsPayload = cart
+        .map((item) => {
+          const p = getProductBySku(item.sku);
+          if (!p) return null;
+          const unitPrice = getProductUnitPrice(p, item.smmPeriod);
+          return {
+            sku: p.sku,
+            title: p.name[locale],
+            unitPrice,
+            quantity: item.quantity,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+      let orderCode = generateOrderCode();
+      if (outcome !== 'failed') {
+        const dbRes = await createOrder({
+          customerName: brief.fullName.trim(),
+          customerEmail: brief.email.trim(),
+          customerPhone: brief.whatsapp.trim(),
+          companyName: brief.brandName.trim(),
+          items: orderItemsPayload,
+          discountAmount: totals.discountAmount,
+          brief: brief as unknown as Record<string, unknown>,
+        });
+        if (dbRes.ok) {
+          orderCode = dbRes.data.orderCode;
+        } else {
+          showToast(dbRes.error);
+          return;
+        }
       }
-    }
 
     const now = new Date();
     const nowLabel = now.toLocaleString('id-ID', {
@@ -317,12 +323,15 @@ export default function CheckoutPage() {
       ],
     };
 
-    saveOrder(order);
-    if (outcome === 'success') {
-      clearCart();
+      saveOrder(order);
+      if (outcome === 'success') {
+        clearCart();
+      }
+      setPgOpen(false);
+      navigate('/payment/status', { order: orderCode });
+    } finally {
+      setSubmitting(false);
     }
-    setPgOpen(false);
-    navigate('/payment/status', { order: orderCode });
   };
 
   return (
@@ -895,14 +904,20 @@ export default function CheckoutPage() {
               variant="primary"
               size="lg"
               className="w-full"
+              disabled={submitting}
               onClick={() => handleSimulatePayment('success')}
             >
-              {t.checkout.pgSimSuccess}
+              {submitting
+                ? locale === 'id'
+                  ? 'Menyimpan pesanan...'
+                  : 'Saving order...'
+                : t.checkout.pgSimSuccess}
             </Button>
             <Button
               variant="outline"
               size="md"
               className="w-full"
+              disabled={submitting}
               onClick={() => handleSimulatePayment('pending')}
             >
               {t.checkout.pgSimPending}
@@ -911,6 +926,7 @@ export default function CheckoutPage() {
               variant="ghost"
               size="sm"
               className="w-full text-[var(--status-danger)]"
+              disabled={submitting}
               onClick={() => handleSimulatePayment('failed')}
             >
               {t.checkout.pgSimFailed}
