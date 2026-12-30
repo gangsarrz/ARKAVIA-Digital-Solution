@@ -3,7 +3,10 @@ import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { getDb } from '@/server/db';
 import { orders, paymentLogs } from '@/db/schema';
-import { verifyMidtransSignature } from '@/server/payment/midtrans';
+import {
+  fetchMidtransTransactionStatus,
+  verifyMidtransSignature,
+} from '@/server/payment/midtrans';
 
 interface MidtransNotification {
   order_id?: string;
@@ -51,15 +54,27 @@ export async function POST(request: Request) {
   }
 
   try {
-    const isValid = verifyMidtransSignature({
+    const signatureValid = verifyMidtransSignature({
       orderId: order_id,
       statusCode: status_code,
       grossAmount: gross_amount,
       signatureKey: signature_key,
     });
 
-    if (!isValid) {
-      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+    // Untuk granular Server Key Midtrans yang baru, signature webhook bisa berbeda.
+    // Jika signature tidak cocok, verifikasi ulang status otoritatif langsung ke API Midtrans.
+    let verifiedStatus = transaction_status;
+    let verifiedFraudStatus = fraud_status;
+    let verificationSource: 'signature' | 'api_status' = 'signature';
+
+    if (!signatureValid) {
+      const apiStatus = await fetchMidtransTransactionStatus(order_id);
+      if (!apiStatus || apiStatus.order_id !== order_id) {
+        return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+      }
+      verifiedStatus = apiStatus.transaction_status;
+      verifiedFraudStatus = apiStatus.fraud_status;
+      verificationSource = 'api_status';
     }
 
     const db = getDb();
@@ -73,12 +88,12 @@ export async function POST(request: Request) {
       id: crypto.randomUUID(),
       orderId: existingOrder?.id ?? null,
       provider: 'midtrans',
-      eventType: 'webhook_notification',
-      transactionStatus: transaction_status ?? null,
+      eventType: `webhook_notification:${verificationSource}`,
+      transactionStatus: verifiedStatus ?? null,
       payload: body,
     });
 
-    const nextStatus = mapMidtransStatus(transaction_status, fraud_status);
+    const nextStatus = mapMidtransStatus(verifiedStatus, verifiedFraudStatus);
     if (existingOrder && nextStatus) {
       await db
         .update(orders)
@@ -90,7 +105,7 @@ export async function POST(request: Request) {
         .where(eq(orders.id, existingOrder.id));
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, status: nextStatus, verifiedBy: verificationSource });
   } catch (error) {
     console.error('[midtrans webhook]', error);
     return NextResponse.json({ error: 'Webhook processing error' }, { status: 500 });

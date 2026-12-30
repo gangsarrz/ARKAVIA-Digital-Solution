@@ -9,6 +9,44 @@ function getSnapBaseUrl(isProduction: boolean) {
     : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
 }
 
+function getCoreApiBaseUrl(isProduction: boolean) {
+  return isProduction
+    ? 'https://api.midtrans.com/v2'
+    : 'https://api.sandbox.midtrans.com/v2';
+}
+
+export async function fetchMidtransTransactionStatus(orderId: string) {
+  const { MIDTRANS_SERVER_KEY, MIDTRANS_IS_PRODUCTION } = getServerEnv();
+  if (!MIDTRANS_SERVER_KEY) {
+    throw new Error('MIDTRANS_SERVER_KEY belum dikonfigurasi di .env.local');
+  }
+
+  const authHeader = Buffer.from(`${MIDTRANS_SERVER_KEY}:`).toString('base64');
+  const response = await fetch(
+    `${getCoreApiBaseUrl(MIDTRANS_IS_PRODUCTION === 'true')}/${encodeURIComponent(orderId)}/status`,
+    {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Basic ${authHeader}`,
+      },
+      cache: 'no-store',
+    }
+  );
+
+  if (!response.ok) {
+    return null;
+  }
+
+  return (await response.json()) as {
+    order_id?: string;
+    status_code?: string;
+    gross_amount?: string;
+    transaction_status?: string;
+    fraud_status?: string;
+  };
+}
+
 export function verifyMidtransSignature(params: {
   orderId: string;
   statusCode: string;
