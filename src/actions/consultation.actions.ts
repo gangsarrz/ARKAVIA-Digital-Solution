@@ -30,8 +30,8 @@ export async function submitConsultation(
     await db.insert(consultations).values({
       id,
       name: parsed.data.name,
-      email: parsed.data.email,
-      phone: parsed.data.phone,
+      email: parsed.data.email || '-',
+      phone: parsed.data.phone || '-',
       businessName: parsed.data.businessName || null,
       serviceInterest: parsed.data.serviceInterest,
       message: parsed.data.message || null,

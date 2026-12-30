@@ -25,6 +25,7 @@ import {
   validateEmail,
   validateWhatsApp,
 } from '../utils/logic';
+import { createOrder } from '@/actions/order.actions';
 
 const COLOR_TONES = ['Obsidian', 'Vermilion', 'Minimal White', 'Warm Earth', 'Pastel', 'Corporate Blue'];
 const PLATFORMS = ['Instagram', 'TikTok', 'Facebook', 'YouTube Shorts'];
@@ -176,8 +177,39 @@ export default function CheckoutPage() {
     setPgOpen(true);
   };
 
-  const handleSimulatePayment = (outcome: 'success' | 'pending' | 'failed') => {
-    const orderCode = generateOrderCode();
+  const handleSimulatePayment = async (outcome: 'success' | 'pending' | 'failed') => {
+    const orderItemsPayload = cart
+      .map((item) => {
+        const p = getProductBySku(item.sku);
+        if (!p) return null;
+        const unitPrice = getProductUnitPrice(p, item.smmPeriod);
+        return {
+          sku: p.sku,
+          title: p.name[locale],
+          unitPrice,
+          quantity: item.quantity,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    let orderCode = generateOrderCode();
+    if (outcome !== 'failed') {
+      const dbRes = await createOrder({
+        customerName: brief.fullName.trim(),
+        customerEmail: brief.email.trim(),
+        customerPhone: brief.whatsapp.trim(),
+        companyName: brief.brandName.trim(),
+        items: orderItemsPayload,
+        discountAmount: totals.discountAmount,
+        brief: brief as unknown as Record<string, unknown>,
+      });
+      if (dbRes.ok) {
+        orderCode = dbRes.data.orderCode;
+      } else {
+        showToast(dbRes.error);
+      }
+    }
+
     const now = new Date();
     const nowLabel = now.toLocaleString('id-ID', {
       day: '2-digit',

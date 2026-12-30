@@ -41,6 +41,7 @@ import {
 } from '../../utils/consultFlow';
 import { getProductBySku } from '../../data/products';
 import { ARKAVIA_CONFIG } from '../../config/site';
+import { submitConsultation } from '@/actions/consultation.actions';
 
 const SERVICE_ICONS: Record<ConsultServiceId, React.ComponentType<{ className?: string }>> = {
   bundling: Layers,
@@ -125,6 +126,7 @@ function AdaptiveConsultationFlow({ initialService }: { initialService?: string 
   const [budget, setBudget] = useState(BUDGET_OPTIONS[locale][0]);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [submittedLead, setSubmittedLead] = useState<ConsultationLead | null>(null);
 
   const selectedService = useMemo(
@@ -186,7 +188,7 @@ function AdaptiveConsultationFlow({ initialService }: { initialService?: string 
     navigate('/checkout');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedBiz = businessName.trim();
@@ -200,7 +202,9 @@ function AdaptiveConsultationFlow({ initialService }: { initialService?: string 
       setError(locale === 'id' ? 'Mohon isi nama bisnis Anda.' : 'Please enter your business name.');
       return;
     }
-    if (!validateEmail(trimmedContact) && !validateWhatsApp(trimmedContact)) {
+    const isEmail = validateEmail(trimmedContact);
+    const isWa = validateWhatsApp(trimmedContact);
+    if (!isEmail && !isWa) {
       setError(
         locale === 'id'
           ? 'Masukkan nomor WhatsApp valid (08 / +62...) atau email aktif.'
@@ -229,16 +233,50 @@ function AdaptiveConsultationFlow({ initialService }: { initialService?: string 
       source: 'Adaptive Website Form (Demo)',
     };
 
-    try {
-      const existingRaw = localStorage.getItem('arkavia-leads-demo');
-      const existing: ConsultationLead[] = existingRaw ? JSON.parse(existingRaw) : [];
-      localStorage.setItem('arkavia-leads-demo', JSON.stringify([lead, ...existing].slice(0, 20)));
-    } catch {
-      // ignore storage errors
-    }
-
+    setSubmitting(true);
     setError(null);
-    setSubmittedLead(lead);
+
+    try {
+      const summaryParts = [
+        chosenProduct ? `Paket: ${chosenProduct.name[locale]}` : null,
+        businessType.trim() ? `Jenis usaha: ${businessType.trim()}` : null,
+        showOptional && budget ? `Budget: ${budget}` : null,
+        notes.trim() ? `Catatan: ${notes.trim()}` : null,
+      ].filter(Boolean);
+
+      const res = await submitConsultation({
+        name: trimmedName,
+        email: isEmail ? trimmedContact : '',
+        phone: isWa ? trimmedContact : '',
+        businessName: trimmedBiz,
+        serviceInterest: selectedService.value,
+        message: summaryParts.join(' | '),
+      });
+
+      if (res.ok) {
+        lead.id = res.data.id;
+        showToast(
+          locale === 'id'
+            ? 'Permintaan konsultasi tersimpan!'
+            : 'Consultation request saved!'
+        );
+      } else {
+        setError(res.error);
+        return;
+      }
+
+      try {
+        const existingRaw = localStorage.getItem('arkavia-leads-demo');
+        const existing: ConsultationLead[] = existingRaw ? JSON.parse(existingRaw) : [];
+        localStorage.setItem('arkavia-leads-demo', JSON.stringify([lead, ...existing].slice(0, 20)));
+      } catch {
+        // ignore storage errors
+      }
+
+      setSubmittedLead(lead);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const resetAll = () => {
@@ -759,9 +797,21 @@ function AdaptiveConsultationFlow({ initialService }: { initialService?: string 
         )}
 
         {currentStep === 'brief' ? (
-          <Button type="submit" form="adaptive-consult-form" variant="primary" size="lg">
+          <Button
+            type="submit"
+            form="adaptive-consult-form"
+            variant="primary"
+            size="lg"
+            disabled={submitting}
+          >
             <Send className="w-3.5 h-3.5" />
-            <span>{t.consult.submitBtn}</span>
+            <span>
+              {submitting
+                ? locale === 'id'
+                  ? 'Mengirim...'
+                  : 'Sending...'
+                : t.consult.submitBtn}
+            </span>
           </Button>
         ) : currentStep === 'service' ? (
           <Button type="button" variant="primary" onClick={handleNext}>

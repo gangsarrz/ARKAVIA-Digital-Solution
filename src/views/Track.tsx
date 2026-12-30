@@ -18,6 +18,7 @@ import {
   formatCurrency,
   verifyOrderLookup,
 } from '../utils/logic';
+import { getOrderByCode } from '@/actions/order.actions';
 
 const WEB_BUNDLING_STEPS = {
   id: [
@@ -64,23 +65,118 @@ export default function TrackPage() {
   const [orderCode, setOrderCode] = useState(route.query.order || '');
   const [verification, setVerification] = useState('');
   const [activeOrderCode, setActiveOrderCode] = useState<string | null>(null);
+  const [remoteOrder, setRemoteOrder] = useState<Order | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
 
   // Always read live order state from context so settlement updates instantly
   const matchedOrder: Order | null = activeOrderCode
-    ? orders.find((o) => o.orderCode === activeOrderCode) || null
+    ? orders.find((o) => o.orderCode === activeOrderCode) || remoteOrder
     : null;
 
-  const handleLookup = (e: React.FormEvent) => {
+  const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     const found = verifyOrderLookup(orders, orderCode, verification);
-    if (!found) {
-      setActiveOrderCode(null);
-      setErrorMsg(t.track.notFound);
+    if (found) {
+      setErrorMsg(null);
+      setRemoteOrder(null);
+      setActiveOrderCode(found.orderCode);
       return;
     }
-    setErrorMsg(null);
-    setActiveOrderCode(found.orderCode);
+
+    setSearching(true);
+    try {
+      const dbRes = await getOrderByCode(orderCode.trim());
+      if (!dbRes.ok) {
+        setActiveOrderCode(null);
+        setRemoteOrder(null);
+        setErrorMsg(t.track.notFound);
+        return;
+      }
+
+      const { order, items } = dbRes.data;
+      const needle = verification.trim().toLowerCase();
+      const emailMatch = order.customerEmail.toLowerCase() === needle;
+      const phoneDigits = order.customerPhone.replace(/\D/g, '');
+      const needleDigits = needle.replace(/\D/g, '');
+      const phoneMatch =
+        needleDigits.length >= 4 && phoneDigits.endsWith(needleDigits);
+
+      if (!emailMatch && !phoneMatch) {
+        setActiveOrderCode(null);
+        setRemoteOrder(null);
+        setErrorMsg(t.track.notFound);
+        return;
+      }
+
+      const statusMap: Record<string, Order['paymentStatus']> = {
+        paid: 'PAID',
+        in_progress: 'PAID',
+        revision: 'PAID',
+        completed: 'PAID',
+        pending_payment: 'PENDING',
+        expired: 'FAILED',
+        cancelled: 'FAILED',
+      };
+
+      const mapped: Order = {
+        orderCode: order.orderCode,
+        createdAt: order.createdAt.toISOString(),
+        locale,
+        paymentScheme: 'full',
+        paymentStatus: statusMap[order.status] ?? 'PENDING',
+        paymentMethod: 'QRIS',
+        items: items.map((it) => ({
+          sku: it.sku,
+          name: { id: it.title, en: it.title },
+          category: it.sku.startsWith('SMM-')
+            ? 'smm'
+            : it.sku.startsWith('BND-')
+            ? 'bundling'
+            : it.sku.startsWith('ADD-')
+            ? 'addon'
+            : 'web',
+          unitPrice: it.unitPrice,
+          quantity: it.quantity,
+          smmPeriod: 1,
+          lineTotal: it.totalPrice,
+        })),
+        subtotal: order.subtotalAmount,
+        discountAmount: order.discountAmount,
+        totalAmount: order.totalAmount,
+        amountPaid: order.status === 'paid' ? order.totalAmount : 0,
+        remainingBalance: order.status === 'paid' ? 0 : order.totalAmount,
+        brief: {
+          fullName: order.customerName,
+          brandName: order.companyName || order.customerName,
+          whatsapp: order.customerPhone,
+          email: order.customerEmail,
+        },
+        trackFlowType: 'web_bundling',
+        currentStep: order.status === 'paid' ? 2 : 1,
+        logs: [
+          {
+            id: `db-log-${order.id}`,
+            timestamp: new Date(order.createdAt).toLocaleString('id-ID'),
+            stepNumber: 1,
+            title: {
+              id: 'Pesanan Tercatat di Database',
+              en: 'Order Recorded in Database',
+            },
+            description: {
+              id: `Status saat ini: ${order.status}`,
+              en: `Current status: ${order.status}`,
+            },
+          },
+        ],
+      };
+
+      setErrorMsg(null);
+      setRemoteOrder(mapped);
+      setActiveOrderCode(mapped.orderCode);
+    } finally {
+      setSearching(false);
+    }
   };
 
   const quickFillDemo = (code: string, verify: string) => {
@@ -145,9 +241,9 @@ export default function TrackPage() {
             />
           </div>
           <div className="md:col-span-2">
-            <Button type="submit" variant="primary" className="w-full h-11">
+            <Button type="submit" variant="primary" className="w-full h-11" disabled={searching}>
               <Search className="w-4 h-4" />
-              <span>{t.track.submitBtn}</span>
+              <span>{searching ? '...' : t.track.submitBtn}</span>
             </Button>
           </div>
         </div>
