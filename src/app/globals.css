@@ -1,0 +1,352 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   ARKAVIA DIGITAL SOLUTION — DESIGN SYSTEM TOKENS (Single Source of Truth)
+   Read by all UI components AND Recharts via CSS custom properties.
+   ============================================================================ */
+
+:root {
+  /* Base Neutrals — Light Mode */
+  --background: #F4F4F6;
+  --surface-band: #070707;
+  --surface-band-elevated: #111115;
+  --surface-band-fg: #F4F4F6;
+  --surface-band-muted: #A1A1AA;
+  --surface-band-border: #222228;
+  --card: #FFFFFF;
+  --foreground: #0B0B0C;
+  --muted: #EBEBEF;
+  --muted-foreground: #52525B;
+  --border: #E4E4E7;
+
+  /* Brand Colors — Light Mode */
+  --primary: #F24810;
+  --primary-hover: #D43B08;
+  --primary-foreground: #FFFFFF;
+  --secondary: #0B0B0C;
+  --secondary-foreground: #FFFFFF;
+
+  /* Semantic Status — Light Mode */
+  --status-success: #15803D;
+  --status-success-bg: #DCFCE7;
+  --status-warning: #B45309;
+  --status-warning-bg: #FEF3C7;
+  --status-danger: #DC2626;
+  --status-danger-bg: #FEE2E2;
+
+  /* Chart Tokens — Light Mode */
+  --chart-1: #F24810;
+  --chart-2: #0D0D0F;
+  --chart-3: #D4D4D8;
+  --chart-4: #FB923C;
+  --chart-5: #52525B;
+  --chart-grid: #E4E4E7;
+  --chart-axis: #52525B;
+  --chart-tooltip-bg: #0B0B0C;
+  --chart-tooltip-fg: #F4F4F6;
+  --chart-tooltip-border: #27272D;
+
+  /* Optical Typography Weights */
+  --weight-display-hero: 800;
+  --weight-quote: 600;
+
+  /* Unified Motion Curves */
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark {
+  /* Base Neutrals — Dark Mode */
+  --background: #070709;
+  --surface-band: #0F0F13;
+  --surface-band-elevated: #18181E;
+  --surface-band-fg: #F4F4F6;
+  --surface-band-muted: #A1A1AA;
+  --surface-band-border: #27272D;
+  --card: #141418;
+  --foreground: #F4F4F6;
+  --muted: #1E1E24;
+  --muted-foreground: #A1A1AA;
+  --border: #27272D;
+
+  /* Brand Colors — Dark Mode */
+  --primary: #FF5A24;
+  --primary-hover: #E64812;
+  --primary-foreground: #0B0B0C;
+  --secondary: #1C1C21;
+  --secondary-foreground: #F4F4F6;
+
+  /* Semantic Status — Dark Mode */
+  --status-success: #4ADE80;
+  --status-success-bg: #052E16;
+  --status-warning: #FBBF24;
+  --status-warning-bg: #451A03;
+  --status-danger: #F87171;
+  --status-danger-bg: #450A0A;
+
+  /* Chart Tokens — Dark Mode (series 2 flips to off-white so it pops on dark!) */
+  --chart-1: #FF5A24;
+  --chart-2: #F4F4F6;
+  --chart-3: #3F3F46;
+  --chart-4: #FDBA74;
+  --chart-5: #A1A1AA;
+  --chart-grid: #27272D;
+  --chart-axis: #A1A1AA;
+  --chart-tooltip-bg: #F4F4F6;
+  --chart-tooltip-fg: #0B0B0C;
+  --chart-tooltip-border: #E4E4E7;
+
+  /* Optical Typography Compensation */
+  --weight-display-hero: 700;
+  --weight-quote: 500;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@theme inline {
+  --font-display: var(--font-unbounded), "Unbounded", sans-serif;
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+
+  --color-background: var(--background);
+  --color-surface-band: var(--surface-band);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+}
+
+html {
+  overflow-x: clip;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.font-display {
+  font-family: var(--font-unbounded), "Unbounded", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.font-mono-code {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-display-weight {
+  font-weight: var(--weight-display-hero);
+}
+
+.editorial-quote-weight {
+  font-weight: var(--weight-quote);
+}
+
+/* Signature 3D Extruded Wordmark for the Vermilion Footer */
+.arkavia-3d-wordmark {
+  font-family: var(--font-unbounded), "Unbounded", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.78;
+  color: #FF7B4D;
+  background: linear-gradient(180deg, #FF9975 0%, #FF622E 52%, #E33E08 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 18px 26px rgba(120, 20, 0, 0.34));
+  text-shadow:
+    0 2px 0 rgba(204, 51, 0, 0.55),
+    0 4px 0 rgba(186, 46, 0, 0.5),
+    0 6px 0 rgba(168, 41, 0, 0.45),
+    0 8px 0 rgba(150, 36, 0, 0.4),
+    0 10px 0 rgba(132, 31, 0, 0.35),
+    0 12px 0 rgba(115, 26, 0, 0.3);
+  user-select: none;
+}
+
+/* Subtle scrollbar styling for comparison table */
+.ark-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.ark-scroll::-webkit-scrollbar-track {
+  background: var(--muted);
+  border-radius: 9999px;
+}
+
+.ark-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+
+/* Smooth focus ring for accessibility */
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Accordion smooth grid + inner content fade/rise transition */
+.accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 380ms var(--ease-out-expo);
+}
+
+.accordion-content[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.accordion-inner {
+  overflow: hidden;
+}
+
+.accordion-inner > * {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 280ms var(--ease-out-expo),
+    transform 320ms var(--ease-out-expo);
+}
+
+.accordion-content[data-open="true"] .accordion-inner > * {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 60ms;
+}
+
+/* Signature Pill Button diagonal arrow nudge + tactile press */
+.pill-cta-group {
+  transition: transform 220ms var(--ease-out-expo);
+}
+
+.pill-cta-group:active {
+  transform: scale(0.97);
+}
+
+.pill-cta-circle {
+  transition:
+    transform 300ms var(--ease-spring),
+    box-shadow 260ms var(--ease-out-expo);
+}
+
+.pill-cta-group:hover .pill-cta-circle {
+  transform: scale(1.06);
+}
+
+.pill-cta-group:hover .pill-cta-arrow {
+  transform: translate(3px, -3px);
+}
+
+.pill-cta-arrow {
+  transition: transform 280ms var(--ease-spring);
+}
+
+/* Smooth animated underline for nav links */
+.nav-link-glide {
+  position: relative;
+}
+
+.nav-link-glide::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms var(--ease-out-expo);
+}
+
+.nav-link-glide:hover::after,
+.nav-link-glide[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Subtle surface card lift & smooth border glow */
+.ark-card-hover {
+  transition:
+    transform 320ms var(--ease-out-expo),
+    box-shadow 320ms var(--ease-out-expo),
+    border-color 240ms var(--ease-smooth),
+    background-color 240ms var(--ease-smooth);
+}
+
+.ark-card-hover:hover {
+  transform: translateY(-4px);
+}
+
+/* Soft sheen sweep for showcase cards */
+.ark-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.ark-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 750ms var(--ease-out-expo);
+  pointer-events: none;
+}
+
+.ark-sheen:hover::before {
+  transform: translateX(130%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .accordion-content,
+  .accordion-inner > *,
+  .pill-cta-group,
+  .pill-cta-circle,
+  .pill-cta-arrow,
+  .nav-link-glide::after,
+  .ark-card-hover,
+  .ark-sheen::before,
+  body {
+    transition: none !important;
+    animation: none !important;
+  }
+}
