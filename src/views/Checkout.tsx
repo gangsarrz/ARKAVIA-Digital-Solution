@@ -26,6 +26,7 @@ import {
   validateWhatsApp,
 } from '../utils/logic';
 import { createOrder } from '@/actions/order.actions';
+import { initiateMidtransPayment } from '@/actions/payment.actions';
 
 const COLOR_TONES = ['Obsidian', 'Vermilion', 'Minimal White', 'Warm Earth', 'Pastel', 'Corporate Blue'];
 const PLATFORMS = ['Instagram', 'TikTok', 'Facebook', 'YouTube Shorts'];
@@ -176,6 +177,150 @@ export default function CheckoutPage() {
       return;
     }
     setPgOpen(true);
+  };
+
+  const handlePayWithMidtrans = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+
+    try {
+      const orderItemsPayload = cart
+        .map((item) => {
+          const p = getProductBySku(item.sku);
+          if (!p) return null;
+          const unitPrice = getProductUnitPrice(p, item.smmPeriod);
+          return {
+            sku: p.sku,
+            title: p.name[locale],
+            unitPrice,
+            quantity: item.quantity,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+      const dbRes = await createOrder({
+        customerName: brief.fullName.trim(),
+        customerEmail: brief.email.trim(),
+        customerPhone: brief.whatsapp.trim(),
+        companyName: brief.brandName.trim(),
+        items: orderItemsPayload,
+        discountAmount: totals.discountAmount,
+        brief: brief as unknown as Record<string, unknown>,
+      });
+
+      if (!dbRes.ok) {
+        showToast(dbRes.error);
+        return;
+      }
+
+      const orderCode = dbRes.data.orderCode;
+      const snapRes = await initiateMidtransPayment({
+        orderCode,
+        chargeAmount: totals.amountDueNow,
+        label:
+          totals.effectiveScheme === 'dp50'
+            ? `DP 50% ${orderCode}`
+            : `Pelunasan ${orderCode}`,
+      });
+
+      if (!snapRes.ok) {
+        showToast(snapRes.error);
+        return;
+      }
+
+      const buildLocalOrder = (status: PaymentStatus): Order => {
+        const now = new Date();
+        return {
+          orderCode,
+          createdAt: now.toISOString(),
+          locale,
+          paymentScheme: totals.effectiveScheme,
+          paymentStatus: status,
+          paymentMethod: selectedMethod,
+          items: cart
+            .map((item) => {
+              const p = getProductBySku(item.sku);
+              if (!p) return null;
+              const unitPrice = getProductUnitPrice(p, item.smmPeriod);
+              return {
+                sku: p.sku,
+                name: p.name,
+                category: p.category,
+                unitPrice,
+                quantity: item.quantity,
+                smmPeriod: item.smmPeriod,
+                lineTotal: unitPrice * item.quantity,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => Boolean(x)),
+          subtotal: totals.subtotal,
+          couponCode: totals.couponCode,
+          discountAmount: totals.discountAmount,
+          totalAmount: totals.totalAmount,
+          amountPaid:
+            status === 'PAID' || status === 'DP_PAID' ? totals.amountDueNow : 0,
+          remainingBalance:
+            status === 'PAID'
+              ? 0
+              : status === 'DP_PAID'
+              ? totals.remainingBalance
+              : totals.amountDueNow,
+          brief,
+          trackFlowType: totals.hasWebOrBundling ? 'web_bundling' : 'smm',
+          currentStep: status === 'PAID' || status === 'DP_PAID' ? 2 : 1,
+          logs: [
+            {
+              id: `log-midtrans-${now.getTime()}`,
+              timestamp: `${now.toLocaleString('id-ID')} WIB`,
+              stepNumber: 1,
+              title: {
+                id: 'Transaksi Midtrans Dibuat',
+                en: 'Midtrans Transaction Created',
+              },
+              description: {
+                id: `Status pembayaran saat ini: ${status}. Verifikasi final dikonfirmasi otomatis melalui webhook Midtrans.`,
+                en: `Current payment status: ${status}. Final confirmation is synced via Midtrans webhook.`,
+              },
+            },
+          ],
+        };
+      };
+
+      setPgOpen(false);
+
+      if (typeof window !== 'undefined' && window.snap) {
+        window.snap.pay(snapRes.data.token, {
+          onSuccess: () => {
+            saveOrder(
+              buildLocalOrder(totals.effectiveScheme === 'dp50' ? 'DP_PAID' : 'PAID')
+            );
+            clearCart();
+            navigate('/payment/status', { order: orderCode });
+          },
+          onPending: () => {
+            saveOrder(buildLocalOrder('PENDING'));
+            navigate('/payment/status', { order: orderCode });
+          },
+          onError: () => {
+            saveOrder(buildLocalOrder('FAILED'));
+            navigate('/payment/status', { order: orderCode });
+          },
+          onClose: () => {
+            saveOrder(buildLocalOrder('PENDING'));
+            showToast(
+              locale === 'id'
+                ? 'Popup pembayaran ditutup. Pesanan disimpan sebagai Pending.'
+                : 'Payment popup closed. Order saved as Pending.'
+            );
+          },
+        });
+      } else {
+        saveOrder(buildLocalOrder('PENDING'));
+        window.location.href = snapRes.data.redirectUrl;
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSimulatePayment = async (outcome: 'success' | 'pending' | 'failed') => {
@@ -898,24 +1043,40 @@ export default function CheckoutPage() {
             )}
           </div>
 
-          {/* 3 Explicit Simulation Buttons */}
+          {/* Midtrans Snap Action + Demo Simulation Fallback */}
           <div className="space-y-2 pt-2">
             <Button
               variant="primary"
               size="lg"
               className="w-full"
               disabled={submitting}
-              onClick={() => handleSimulatePayment('success')}
+              onClick={handlePayWithMidtrans}
             >
               {submitting
                 ? locale === 'id'
-                  ? 'Menyimpan pesanan...'
-                  : 'Saving order...'
-                : t.checkout.pgSimSuccess}
+                  ? 'Membuka Midtrans...'
+                  : 'Opening Midtrans...'
+                : locale === 'id'
+                ? 'Bayar via Midtrans Snap (Sandbox)'
+                : 'Pay via Midtrans Snap (Sandbox)'}
             </Button>
+            <p className="text-[11px] text-center text-[var(--muted-foreground)] pt-1">
+              {locale === 'id'
+                ? 'Atau gunakan simulasi lokal selama key Midtrans belum diisi:'
+                : 'Or use local simulation before Midtrans keys are configured:'}
+            </p>
             <Button
               variant="outline"
               size="md"
+              className="w-full"
+              disabled={submitting}
+              onClick={() => handleSimulatePayment('success')}
+            >
+              {t.checkout.pgSimSuccess}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               className="w-full"
               disabled={submitting}
               onClick={() => handleSimulatePayment('pending')}
