@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 import { Unbounded, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import { AppProviders } from '@/components/layout/AppProviders';
 
 const unbounded = Unbounded({
   subsets: ['latin'],
@@ -70,7 +71,7 @@ export default function RootLayout({
         <Script id="arkavia-theme-init" strategy="beforeInteractive">
           {antiFoucScript}
         </Script>
-        {children}
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

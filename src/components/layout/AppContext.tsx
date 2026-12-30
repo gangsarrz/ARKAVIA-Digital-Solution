@@ -1,6 +1,8 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import { SEED_ORDERS } from '../../data/seedOrders';
 import { PRODUCTS, getProductBySku } from '../../data/products';
 import type { AppRoute, CartItem, Order } from '../../types';
@@ -46,26 +48,22 @@ const VALID_PATHS: AppRoute[] = [
   '/kebijakan-refund',
 ];
 
-function parseHash(): RouteState {
-  if (typeof window === 'undefined') return { path: '/', query: {} };
-  const rawHash = window.location.hash.replace(/^#/, '');
-  if (!rawHash || rawHash.startsWith('section-')) return { path: '/', query: {} };
-  const [pathPart, queryPart] = rawHash.split('?');
-  const path = (VALID_PATHS.includes(pathPart as AppRoute) ? pathPart : '/') as AppRoute;
-  const query: Record<string, string> = {};
-  if (queryPart) {
-    const params = new URLSearchParams(queryPart);
-    params.forEach((v, k) => {
-      query[k] = v;
-    });
-  }
-  return { path, query };
-}
-
 const AppContext = createContext<AppContextValue | null>(null);
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [route, setRoute] = useState<RouteState>({ path: '/', query: {} });
+function AppProviderInner({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const route = useMemo<RouteState>(() => {
+    const path = (VALID_PATHS.includes(pathname as AppRoute) ? pathname : '/') as AppRoute;
+    const query: Record<string, string> = {};
+    searchParams.forEach((value, key) => {
+      query[key] = value;
+    });
+    return { path, query };
+  }, [pathname, searchParams]);
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
@@ -83,10 +81,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setConsultOpen(false);
   }, []);
 
-  // Hydrate route, cart, orders from localStorage & hash
+  // Hydrate cart and orders from localStorage
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
-      setRoute(parseHash());
       try {
         const savedCart = localStorage.getItem('arkavia-cart');
         if (savedCart) {
@@ -110,15 +107,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setHydrated(true);
     });
-
-    const onHashChange = () => {
-      setRoute(parseHash());
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener('hashchange', onHashChange);
-    };
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   useEffect(() => {
@@ -141,54 +130,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
+    toast(msg);
   }, []);
 
-  useEffect(() => {
-    if (!toastMessage) return;
-    const timer = window.setTimeout(() => setToastMessage(null), 3200);
-    return () => window.clearTimeout(timer);
-  }, [toastMessage]);
+  const dismissToast = useCallback(() => {
+    setToastMessage(null);
+  }, []);
 
   const navigate = useCallback(
     (path: AppRoute, query: Record<string, string> = {}, scrollHash?: string) => {
       const qs = new URLSearchParams(query).toString();
-      const targetHash = qs ? `#${path}?${qs}` : `#${path}`;
-      if (typeof window !== 'undefined') {
-        window.history.pushState(null, '', path === '/' && !qs ? '#/' : targetHash);
+      const targetUrl = qs ? `${path}?${qs}` : path;
+
+      if (scrollHash && pathname === path && !qs) {
+        const el = document.getElementById(scrollHash);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
       }
-      setRoute({ path, query });
+
       if (scrollHash) {
+        router.push(`${targetUrl}#${scrollHash}`, { scroll: false });
         window.setTimeout(() => {
           const el = document.getElementById(scrollHash);
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 60);
+        }, 120);
       } else {
-        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        router.push(targetUrl, { scroll: true });
       }
     },
-    []
+    [pathname, router]
   );
 
-  const addToCart = useCallback(
-    (sku: string, smmPeriod: 1 | 3 = 1) => {
-      const product = getProductBySku(sku);
-      if (!product) return;
-      setCart((prev) => {
-        const idx = prev.findIndex((i) => i.sku === sku);
-        if (idx >= 0) {
-          const updated = [...prev];
-          if (product.category === 'smm') {
-            updated[idx] = { ...updated[idx], smmPeriod };
-          } else {
-            updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + 1 };
-          }
-          return updated;
+  const addToCart = useCallback((sku: string, smmPeriod: 1 | 3 = 1) => {
+    const product = getProductBySku(sku);
+    if (!product) return;
+    setCart((prev) => {
+      const idx = prev.findIndex((i) => i.sku === sku);
+      if (idx >= 0) {
+        const updated = [...prev];
+        if (product.category === 'smm') {
+          updated[idx] = { ...updated[idx], smmPeriod };
+        } else {
+          updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + 1 };
         }
-        return [...prev, { sku, quantity: 1, smmPeriod }];
-      });
-    },
-    []
-  );
+        return updated;
+      }
+      return [...prev, { sku, quantity: 1, smmPeriod }];
+    });
+  }, []);
 
   const removeFromCart = useCallback((sku: string) => {
     setCart((prev) => prev.filter((i) => i.sku !== sku));
@@ -288,13 +279,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         settleOrderBalance,
         toastMessage,
         showToast,
-        dismissToast: () => setToastMessage(null),
+        dismissToast,
       }}
     >
       {children}
-      {/* Keep catalog reference active */}
       <span className="sr-only" data-catalog-count={PRODUCTS.length} />
     </AppContext.Provider>
+  );
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <AppProviderInner>{children}</AppProviderInner>
+    </Suspense>
   );
 }
 
